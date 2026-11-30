@@ -49,7 +49,7 @@ class ThaiAndTaiwanLocaleTest extends TestCase
     {
         foreach (['/demo', '/demo/spaces', '/demo/spaces/assessment-lab', '/demo/facilities', '/demo/info', '/demo/staff', '/demo/reservation'] as $path) {
             $this->get("{$path}?lang=th")->assertOk()->assertSee('<html lang="th">', false);
-            $this->get("{$path}?lang=zh")->assertOk()->assertSee('<html lang="zh">', false);
+            $this->get("{$path}?lang=zh")->assertOk()->assertSee('<html lang="zh-TW">', false);
         }
 
         $this->get('/demo/spaces?lang=th')->assertSee('฿76,000', false)->assertSee('ห้องปฏิบัติการประเมิน');
