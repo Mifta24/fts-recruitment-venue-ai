@@ -1,6 +1,7 @@
 @props(['venue', 'locale', 'supportedLocales', 'labels', 'hub', 'narration', 'scene', 'phase', 'backdrop', 'menuItems', 'title' => null, 'welcome' => null, 'sidebar' => null])
 {{-- The fixed full-screen stage every step shares: photo, shutters, pipeline bar and the coordinator chat dock. --}}
 @php
+    $currency = app(\App\Services\CurrencyConverter::class)->currencyFor($venue, $locale);
     $hubUrl = route('venue.show', ['venueSlug' => $venue->slug, 'lang' => $locale]);
     $currentKey = ['space' => 'spaces', 'facility' => 'facilities'][$scene] ?? $scene;
     $steps = collect([['key' => 'hub', 'phase' => '01', 'label' => $hub['home'], 'href' => $hubUrl, 'tour' => $scene === 'hub' ? null : $narration['tour_hub'], 'topic' => null], ...$menuItems]);
@@ -38,9 +39,15 @@
             </a>
             <div class="stage-tools">
                 <x-sound-toggle :on="$hub['sound_on']" :off="$hub['sound_off']" />
+                <button type="button" class="nav-mic" data-nav-mic hidden aria-pressed="false"
+                    data-label="{{ $hub['nav_mic'] }}" data-label-on="{{ $hub['nav_mic_on'] }}"
+                    data-opening="{{ $hub['nav_opening'] }}" data-here="{{ $hub['nav_here'] }}" data-hint="{{ $hub['nav_hint'] }}"
+                    aria-label="{{ $hub['nav_mic'] }}" title="{{ $hub['nav_mic'] }}">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                </button>
                 <nav aria-label="Language" class="stage-lang">
                     @foreach ($supportedLocales as $code)
-                        <a href="?lang={{ $code }}" lang="{{ $code }}" aria-label="{{ ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語'][$code] }}" @if($code === $locale) aria-current="true" @endif>{{ $code }}</a>
+                        <a href="?lang={{ $code }}" lang="{{ $code }}" aria-label="{{ ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語', 'th' => 'ไทย', 'zh' => '繁體中文'][$code] }}" @if($code === $locale) aria-current="true" @endif>{{ $code }}</a>
                     @endforeach
                 </nav>
             </div>
@@ -52,7 +59,7 @@
             <ol class="pipeline-steps">
                 @foreach ($steps as $step)
                     <li class="@if($loop->index < $currentIndex) is-done @elseif($loop->index === $currentIndex) is-current @endif">
-                        <a href="{{ $step['href'] }}" class="pipeline-step"
+                        <a href="{{ $step['href'] }}" class="pipeline-step" data-menu-key="{{ $step['key'] }}"
                             @if($loop->index !== $currentIndex) data-stage-exit @endif
                             @if($step['tour']) data-tour-line="{{ $step['tour'] }}" @endif
                             @if($step['topic']) data-topic="{{ $step['topic'] }}" @endif

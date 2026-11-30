@@ -1,5 +1,5 @@
 @php
-    $money = fn ($value) => $venue->currency.' '.number_format((float) $value, 0, ',', '.');
+    $money = fn ($value) => $price($value);
     $spacesItem = collect($menuItems)->firstWhere('key', 'spaces');
     $reservationItem = collect($menuItems)->firstWhere('key', 'reservation');
 @endphp

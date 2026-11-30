@@ -18,12 +18,16 @@ class GuestBookingSummary
 
         $labels = match ($locale) {
             'ja' => ['予約番号', 'スペース', '開始日', '終了日', '参加人数', '合計'],
+            'th' => ['หมายเลขอ้างอิง', 'พื้นที่', 'วันที่เริ่ม', 'วันที่สิ้นสุด', 'จำนวนผู้เข้าร่วม', 'ยอดรวม'],
+            'zh' => ['預約編號', '空間', '開始日期', '結束日期', '參加人數', '總額'],
             'id' => ['Referensi', 'Ruang', 'Mulai', 'Selesai', 'Peserta', 'Total'],
             default => ['Reference', 'Space', 'Start date', 'End date', 'Attendees', 'Total'],
         };
 
-        $dateFormat = $locale === 'ja' ? 'Y年n月j日' : 'j F Y';
-        $format = fn ($date) => $date->locale($locale)->translatedFormat($dateFormat);
+        $dateFormat = in_array($locale, ['ja', 'zh'], true) ? 'Y年n月j日' : 'j F Y';
+        $carbonLocale = $locale === 'zh' ? 'zh_TW' : $locale;
+        $format = fn ($date) => $date->locale($carbonLocale)->translatedFormat($dateFormat);
+        $money = fn ($value) => app(\App\Services\CurrencyConverter::class)->format((float) $value, $booking->billedCurrency());
 
         return [
             "{$labels[0]}: {$booking->reference}",
@@ -31,7 +35,7 @@ class GuestBookingSummary
             "{$labels[2]}: {$format($booking->start_date)}",
             "{$labels[3]}: {$format($booking->end_date)}",
             "{$labels[4]}: ".($booking->candidates + $booking->recruiters),
-            "{$labels[5]}: {$booking->venue->currency} ".number_format((float) $booking->total_price, 0, ',', '.'),
+            "{$labels[5]}: ".$money($booking->total_price),
         ];
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Venue;
 use App\Notifications\BookingRequestReceived;
 use App\Notifications\BookingStatusChanged;
 use App\Notifications\NewBookingRequest;
+use App\Services\CurrencyConverter;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Notification as NotificationFacade;
  */
 class ReservationService
 {
+    public function __construct(private readonly CurrencyConverter $currency = new CurrencyConverter) {}
+
     /** Recruitment events are short campaigns, so a request may cover up to a month. */
     public const MAX_DAYS = 31;
 
@@ -51,7 +54,7 @@ class ReservationService
      * lacks enough free spaces — this is the one place price and availability
      * truth comes from, never the model.
      *
-     * @return array{days: int, daily: list<array{date: string, price: float}>, space_total: float, tech_crew_total: float, subtotal: float, discount_percent: int, discount_total: float, grand_total: float, min_available_spaces: int}|null
+     * @return array{days: int, daily: list<array{date: string, price: float}>, space_total: float, tech_crew_total: float, subtotal: float, discount_percent: int, discount_total: float, grand_total: float, min_available_spaces: int, currency: string, exchange_rate: float}|null
      */
     public function quote(
         SpaceType $spaceType,
@@ -60,6 +63,7 @@ class ReservationService
         int $spaces = 1,
         bool $techCrew = false,
         bool $lockForUpdate = false,
+        ?string $locale = null,
     ): ?array {
         if ($endDate->lt($startDate)) {
             return null;
@@ -82,6 +86,9 @@ class ReservationService
             return null;
         }
 
+        // Priced straight in the guest's currency, so the lines on screen always add up.
+        $venue = $spaceType->venue;
+        $currency = $this->currency->currencyFor($venue, $locale);
         $daily = [];
         $perSpaceTotal = 0.0;
         $minAvailable = PHP_INT_MAX;
@@ -91,19 +98,20 @@ class ReservationService
                 return null;
             }
 
-            $daily[] = ['date' => $day->event_date->toDateString(), 'price' => (float) $day->price];
-            $perSpaceTotal += (float) $day->price;
+            $price = $this->currency->convert((float) $day->price, $venue, $currency);
+            $daily[] = ['date' => $day->event_date->toDateString(), 'price' => $price];
+            $perSpaceTotal += $price;
             $minAvailable = min($minAvailable, $day->availableSpaces());
         }
 
         $spaceTotal = $perSpaceTotal * $spaces;
         $techCrewTotal = $techCrew && $spaceType->tech_crew_available
-            ? (float) $spaceType->tech_crew_price * $days * $spaces
+            ? $this->currency->convert((float) $spaceType->tech_crew_price, $venue, $currency) * $days * $spaces
             : 0.0;
 
         $subtotal = $spaceTotal + $techCrewTotal;
-        $discountPercent = $spaceType->venue->packageDiscountPercent($days);
-        $discountTotal = round($subtotal * $discountPercent / 100, 2);
+        $discountPercent = $venue->packageDiscountPercent($days);
+        $discountTotal = $this->currency->round($subtotal * $discountPercent / 100, $currency);
 
         return [
             'days' => $days,
@@ -115,6 +123,8 @@ class ReservationService
             'discount_total' => $discountTotal,
             'grand_total' => $subtotal - $discountTotal,
             'min_available_spaces' => $minAvailable,
+            'currency' => $currency,
+            'exchange_rate' => $this->currency->rate($venue->currency, $currency) ?? 1.0,
         ];
     }
 
@@ -130,7 +140,7 @@ class ReservationService
         $techCrew = (bool) ($data['tech_crew'] ?? false);
 
         $booking = DB::transaction(function () use ($venue, $spaceType, $data, $conversation, $spaces, $techCrew) {
-            $quote = $this->quote($spaceType, $data['start_date'], $data['end_date'], $spaces, $techCrew, lockForUpdate: true);
+            $quote = $this->quote($spaceType, $data['start_date'], $data['end_date'], $spaces, $techCrew, lockForUpdate: true, locale: $data['locale'] ?? null);
 
             if (! $quote) {
                 return null;
@@ -155,6 +165,8 @@ class ReservationService
                 'space_count' => $spaces,
                 'tech_crew' => $techCrew && $spaceType->tech_crew_available,
                 'total_price' => $quote['grand_total'],
+                'currency' => $quote['currency'],
+                'exchange_rate' => $quote['exchange_rate'],
                 'status' => Booking::STATUS_PENDING,
                 'notes' => $data['notes'] ?? null,
             ]);

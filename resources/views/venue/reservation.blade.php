@@ -9,7 +9,7 @@
         data-submit-url="{{ route('reservation.store', $venue->slug) }}"
         data-venue-slug="{{ $venue->slug }}"
         data-locale="{{ $locale }}"
-        data-currency="{{ $venue->currency }}"
+        data-currency="{{ $currency }}"
         data-today="{{ $today }}"
         data-max-days="{{ \App\Services\Reservation\ReservationService::MAX_DAYS }}"
         data-preselect-space="{{ $preselectedSpace ?? '' }}"
@@ -84,7 +84,7 @@
                                     <span class="wizard-space-body">
                                         <strong>{{ $spaceType->translatedName($locale) }}</strong>
                                         <span>{{ str_replace(':count', (string) $spaceType->maxCapacity(), $wizard['fits']) }}</span>
-                                        <span class="wizard-space-price">{{ $labels['from'] }} {{ $venue->currency }} {{ number_format((float) $spaceType->base_price, 0, ',', '.') }} {{ $labels['per_day'] }}</span>
+                                        <span class="wizard-space-price">{{ $labels['from'] }} {{ $price($spaceType->base_price) }} {{ $labels['per_day'] }}</span>
                                         <span class="wizard-space-hint" data-space-hint></span>
                                     </span>
                                 </label>

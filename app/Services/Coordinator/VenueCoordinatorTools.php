@@ -239,7 +239,7 @@ class VenueCoordinatorTools
 
         $matches = [];
         foreach ($candidatesList as $spaceType) {
-            $event = $this->reservations->quote($spaceType, $startDate, $endDate);
+            $event = $this->reservations->quote($spaceType, $startDate, $endDate, locale: $this->locale);
             if (! $event) {
                 continue;
             }
@@ -260,7 +260,7 @@ class VenueCoordinatorTools
                 'days' => $days,
                 'discount_percent' => $event['discount_percent'],
                 'total_price' => $event['grand_total'],
-                'currency' => $this->venue->currency,
+                'currency' => $event['currency'],
                 'min_available_spaces' => $event['min_available_spaces'],
                 'thumbnail_url' => $thumbnail?->image_source,
             ];
@@ -299,6 +299,8 @@ class VenueCoordinatorTools
             $images = $images->filter(fn ($img) => $img->hasTag($tag));
         }
 
+        $currency = new \App\Services\CurrencyConverter;
+        $shown = $currency->currencyFor($this->venue, $this->locale);
         $detail = [
             'space_type_slug' => $spaceType->slug,
             'name' => $spaceType->translatedName($this->locale),
@@ -313,10 +315,10 @@ class VenueCoordinatorTools
             'max_recruiters' => $spaceType->max_recruiters,
             'catering_included' => $spaceType->catering_included,
             'tech_crew_available' => $spaceType->tech_crew_available,
-            'tech_crew_price' => $spaceType->tech_crew_price,
+            'tech_crew_price' => $currency->convert((float) $spaceType->tech_crew_price, $this->venue, $shown),
             'amenities' => $spaceType->amenities,
-            'starting_price' => $spaceType->base_price,
-            'currency' => $this->venue->currency,
+            'starting_price' => $currency->convert((float) $spaceType->base_price, $this->venue, $shown),
+            'currency' => $shown,
             'packages' => [
                 'multiday_discount_percent' => $this->venue->multiday_discount_percent,
                 'multiday_from_days' => Venue::MULTIDAY_PACKAGE_DAYS,
@@ -350,7 +352,7 @@ class VenueCoordinatorTools
         }
 
         $techCrew = (bool) ($input['tech_crew'] ?? false);
-        $event = $this->reservations->quote($spaceType, $startDate, $endDate, techCrew: $techCrew);
+        $event = $this->reservations->quote($spaceType, $startDate, $endDate, techCrew: $techCrew, locale: $this->locale);
 
         if (! $event) {
             return [
@@ -377,7 +379,7 @@ class VenueCoordinatorTools
             'discount_percent' => $event['discount_percent'],
             'discount_total' => $event['discount_total'],
             'grand_total' => $event['grand_total'],
-            'currency' => $this->venue->currency,
+            'currency' => $event['currency'],
             'min_available_spaces' => $event['min_available_spaces'],
         ];
 
@@ -439,7 +441,7 @@ class VenueCoordinatorTools
             'days' => $days,
             'spaces' => $spaces,
             'total_price' => (float) $booking->total_price,
-            'currency' => $this->venue->currency,
+            'currency' => $booking->billedCurrency(),
             'status' => 'pending_confirmation',
         ];
 

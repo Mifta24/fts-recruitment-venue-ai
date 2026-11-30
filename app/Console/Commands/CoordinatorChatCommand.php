@@ -8,7 +8,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('coordinator:chat {venue? : Venue slug} {--locale=id : id|en|ja}')]
+#[Signature('coordinator:chat {venue? : Venue slug} {--locale=id : id|en|ja|th|zh}')]
 #[Description('Talk to the AI Venue Coordinator from the terminal, for testing the tool-calling loop without opening the browser.')]
 class CoordinatorChatCommand extends Command
 {

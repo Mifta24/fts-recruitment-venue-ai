@@ -1,6 +1,6 @@
 @php
     $spaceName = $spaceType->translatedName($locale);
-    $money = fn ($value) => $venue->currency."\u{00A0}".number_format((float) $value, 0, ',', '.');
+    $money = fn ($value) => $price($value, "\u{00A0}");
     $layouts = collect($spaceType->layout_config ?? [])
         ->map(fn ($item) => ($spaceTerms['layout'][$item['type']] ?? Str::headline($item['type'])).' · '.$item['count'].' '.$hub['pax'])
         ->implode(', ');

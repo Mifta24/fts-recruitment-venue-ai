@@ -462,7 +462,7 @@ class VenueHubTest extends TestCase
             ->assertOk()
             ->assertSee('class="space-directory"', false)
             ->assertSee('class="space-nav"', false)
-            ->assertSee('mulai dari IDR&nbsp;950.000 / hari', false)
+            ->assertSee("mulai dari IDR\u{00A0}950.000 / hari", false)
             ->assertDontSee('Retired Space')
             // the pipeline bar still takes the organiser back to the welcome hub
             ->assertSee('href="'.route('venue.show', ['venueSlug' => 'demo', 'lang' => 'id']).'" class="pipeline-step"', false);

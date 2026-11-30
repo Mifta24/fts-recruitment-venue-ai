@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class ReservationController extends Controller
 {
-    private const SUPPORTED_LOCALES = ['id', 'en', 'ja'];
+    private const SUPPORTED_LOCALES = ['id', 'en', 'ja', 'th', 'zh'];
 
     /** How far ahead the date picker looks for open days. */
     private const AVAILABILITY_DAYS = 366;
@@ -63,6 +63,28 @@ class ReservationController extends Controller
             'contact_email' => '有効なメールアドレスを入力してください。',
             'contact_phone' => '有効な電話番号またはWhatsApp番号を入力してください。',
         ],
+        'th' => [
+            'invalid' => 'โปรดตรวจสอบข้อมูลในช่องนี้',
+            'start_date_past' => 'วันที่เริ่มต้องไม่เป็นวันที่ผ่านมาแล้ว',
+            'end_date_after' => 'วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม',
+            'too_long' => 'คำขอออนไลน์รองรับได้สูงสุด :max วัน หากเป็นแคมเปญที่ยาวกว่านี้ โปรดติดต่อทีมงานสถานที่ของเรา',
+            'space_unknown' => 'โปรดเลือกประเภทพื้นที่',
+            'capacity' => 'พื้นที่นี้ไม่สามารถรองรับจำนวนคนดังกล่าวได้ โปรดเลือกพื้นที่ที่ใหญ่กว่าหรือเพิ่มจำนวนพื้นที่',
+            'unavailable' => 'ประเภทพื้นที่นี้ไม่ว่างในวันที่ดังกล่าว',
+            'contact_email' => 'โปรดกรอกที่อยู่อีเมลที่ถูกต้อง',
+            'contact_phone' => 'โปรดกรอกหมายเลขโทรศัพท์หรือ WhatsApp ที่ถูกต้อง',
+        ],
+        'zh' => [
+            'invalid' => '請檢查此欄位。',
+            'start_date_past' => '開始日期不可早於今天。',
+            'end_date_after' => '結束日期不可早於開始日期。',
+            'too_long' => '線上申請最長可預約 :max 天。若為更長期的活動，請聯繫我們的場地團隊。',
+            'space_unknown' => '請選擇空間類型。',
+            'capacity' => '此空間無法容納這麼多人，請選擇較大的空間或增加空間數量。',
+            'unavailable' => '此空間類型在該日期無法預約。',
+            'contact_email' => '請輸入有效的電子郵件地址。',
+            'contact_phone' => '請輸入有效的電話或 WhatsApp 號碼。',
+        ],
     ];
 
     public function __construct(
@@ -106,7 +128,7 @@ class ReservationController extends Controller
         $data = $request->validate($this->eventRules($venue), $this->validationMessages($locale));
         [$spaceType, $startDate, $endDate, $spaces, $techCrew] = $this->resolveEvent($venue, $data, $locale);
 
-        $quote = $this->reservations->quote($spaceType, $startDate, $endDate, $spaces, $techCrew);
+        $quote = $this->reservations->quote($spaceType, $startDate, $endDate, $spaces, $techCrew, locale: $locale);
 
         if (! $quote) {
             return $this->unavailable($venue, $spaceType, $data, $locale);
@@ -121,7 +143,7 @@ class ReservationController extends Controller
             'discount_percent' => $quote['discount_percent'],
             'discount_total' => $quote['discount_total'],
             'grand_total' => $quote['grand_total'],
-            'currency' => $venue->currency,
+            'currency' => $quote['currency'],
         ]);
     }
 
@@ -183,7 +205,7 @@ class ReservationController extends Controller
             'reference' => $booking->reference,
             'status' => $booking->status,
             'total' => (float) $booking->total_price,
-            'currency' => $venue->currency,
+            'currency' => $booking->billedCurrency(),
             'handover' => $this->handover->forBooking($venue, $booking, $locale),
         ], 201);
     }
@@ -281,7 +303,7 @@ class ReservationController extends Controller
             ->get()
             ->filter(fn (SpaceType $spaceType) => $this->reservations->fitsCapacity($spaceType, $candidates, $recruiters, $spaces))
             ->map(function (SpaceType $spaceType) use ($startDate, $endDate, $spaces, $locale) {
-                $quote = $this->reservations->quote($spaceType, $startDate, $endDate, $spaces);
+                $quote = $this->reservations->quote($spaceType, $startDate, $endDate, $spaces, locale: $locale);
 
                 return $quote ? [
                     'slug' => $spaceType->slug,
@@ -298,7 +320,7 @@ class ReservationController extends Controller
             'message' => $message,
             'errors' => ['space_type_slug' => [$message]],
             'alternatives' => $alternatives,
-            'currency' => $venue->currency,
+            'currency' => app(\App\Services\CurrencyConverter::class)->currencyFor($venue, $locale),
         ], 422);
     }
 

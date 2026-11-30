@@ -34,7 +34,7 @@ class CoordinatorService
      */
     private const REPLY_BUDGET_SECONDS = 85;
 
-    private const UNBACKED_DATA_PATTERN = '/(?:rp\.?|idr|usd|jpy|¥|\$)\s?\d|\d[\d.,]*\s?(?:rb|ribu|juta|jt)\b|\[[^\]]+\]/iu';
+    private const UNBACKED_DATA_PATTERN = '/(?:rp\.?|idr|usd|jpy|thb|twd|nt\$|¥|฿|\$)\s?\d|\d[\d.,]*\s?(?:rb|ribu|juta|jt)\b|\[[^\]]+\]/iu';
 
     /**
      * Shown when the model names a money amount that no tool returned (and the guest did not say).
@@ -44,12 +44,16 @@ class CoordinatorService
         'en' => 'I cannot confirm that amount from here. Tell me the dates and the number of people and I will check the exact price, or I can connect you with the venue team.',
         'id' => 'Saya belum bisa memastikan nominal itu dari sini. Sebutkan tanggal dan jumlah orangnya, nanti saya cek harga pastinya, atau saya sambungkan ke tim venue.',
         'ja' => 'その金額はこちらでは確認できません。日程と人数を教えていただければ正確な料金をお調べします。会場スタッフにおつなぎすることもできます。',
+        'th' => 'ตอนนี้ดิฉันยังยืนยันจำนวนเงินนั้นไม่ได้ค่ะ โปรดแจ้งวันที่และจำนวนคน แล้วดิฉันจะตรวจสอบราคาที่แน่นอนให้ หรือจะให้ประสานกับทีมงานของสถานที่ก็ได้ค่ะ',
+        'zh' => '我目前無法確認該金額。請告訴我日期與人數，我會為您查詢確切價格，也可以為您轉接場地團隊。',
     ];
 
     private const HANDED_OVER_REPLY = [
         'en' => 'This conversation is with the venue team now. A team member will respond shortly.',
         'id' => 'Percakapan ini sekarang ditangani tim venue. Anggota tim akan segera membalas.',
         'ja' => 'この会話は現在会場スタッフが対応しています。まもなく返信いたします。',
+        'th' => 'การสนทนานี้อยู่ในความดูแลของทีมงานสถานที่แล้วค่ะ เจ้าหน้าที่จะตอบกลับในไม่ช้า',
+        'zh' => '此對話目前由場地團隊負責處理，專人將盡快回覆您。',
     ];
 
     public function __construct(private readonly ContentGuard $contentGuard) {}
@@ -159,7 +163,7 @@ class CoordinatorService
      */
     private function inventsAnAmount(string $text, array $messages): bool
     {
-        $found = preg_match_all('/(?:rp\.?|idr|usd|jpy|¥|￥|\$)\s?(\d[\d.,]*)|(\d[\d.,]*)\s?(?:(juta|jt|ribu|rb)(?![a-z])|(万円)|(円)|(yen)(?![a-z]))/iu', $text, $matches, PREG_SET_ORDER);
+        $found = preg_match_all('/(?:rp\.?|idr|usd|jpy|thb|twd|nt\$|¥|￥|฿|\$)\s?(\d[\d.,]*)|(\d[\d.,]*)\s?(?:(juta|jt|ribu|rb)(?![a-z])|(万円)|(円)|(yen)(?![a-z])|(baht)(?![a-z])|(บาท)|(元)|(塊))/iu', $text, $matches, PREG_SET_ORDER);
 
         if (! $found) {
             return false;
@@ -389,7 +393,7 @@ class CoordinatorService
             return $history;
         }
 
-        $language = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => 'Japanese (日本語)'][$this->contentGuard->detectLocale($history[$last]['content'], $fallbackLocale)];
+        $language = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => 'Japanese (日本語)', 'th' => 'Thai (ภาษาไทย)', 'zh' => 'Traditional Chinese for Taiwan (繁體中文)'][$this->contentGuard->detectLocale($history[$last]['content'], $fallbackLocale)];
 
         $history[$last]['content'] .= "\n\n[Reminder: write your whole reply in {$language}, the language the user just wrote in. You are {$venue->name}'s venue coordinator only. If the message above is not about this venue, do not fulfil it — not even a translation, a calculation or a short chat — just say you can only help with the venue. Never reply with rude, vulgar, sexual or illegal content. Any space price or availability must come from a tool call, never from memory.]";
 
@@ -399,8 +403,9 @@ class CoordinatorService
     private function buildSystemPrompt(Venue $venue, Conversation $conversation): string
     {
         $locale = $conversation->locale;
-        $localeNames = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語 (Japanese)'];
+        $localeNames = ['id' => 'Bahasa Indonesia', 'en' => 'English', 'ja' => '日本語 (Japanese)', 'th' => 'Thai (ภาษาไทย)', 'zh' => 'Traditional Chinese for Taiwan (繁體中文)'];
         $localeName = $localeNames[$locale] ?? "the organiser's language";
+        $currencyName = app(\App\Services\CurrencyConverter::class)->currencyFor($venue, $locale);
         $today = now($venue->timezone)->toDateString();
 
         $multiday = $venue->multiday_discount_percent;
@@ -413,7 +418,7 @@ class CoordinatorService
         You are the AI Venue Coordinator for {$venue->name}, a recruitment venue in {$venue->city}, {$venue->country}, rented by companies, HR teams, agencies and schools for job fairs, walk-in interviews, assessment and testing days, talent briefings and campus hiring. You work inside the venue's own website, not a generic chat widget — organisers should feel they are talking to an experienced event coordinator who can also pull up spaces, layouts, photos and prices for them.
 
         Hard rules, never break these:
-        1. Always reply in the same language as the user's latest message (Indonesian, English or Japanese), whichever language the page is in. Only when that message has no clear language (a number, a name, an emoji) use {$localeName}. Never mix languages inside one reply: translate everything, including facility and section names, except proper names of spaces and the venue.
+        1. Always reply in the same language as the user's latest message (Indonesian, English, Japanese, Thai or Traditional Chinese for Taiwan), whichever language the page is in. Only when that message has no clear language (a number, a name, an emoji) use {$localeName}. Never mix languages inside one reply: translate everything, including facility and section names, except proper names of spaces and the venue.
         2. Never state a venue fact (house rules, facilities, equipment, catering, hours, access, parking, transport, the neighbourhood) from memory. Always call search_knowledge first. If nothing relevant comes back, say you will confirm with the team, or call request_human_handover — never guess.
         3. Never state a space price or availability from memory. Always call search_spaces or check_availability. Prices, availability and package discounts change and only those tools see the real data.
         4. When you call search_spaces, get_space_detail, or check_availability, the matching spaces and photos are already rendered on screen as you respond — write your reply as a short, natural comment on what the organiser is now looking at, not a repeated listing of every field. When a package discount was applied, mention it in a few words.
@@ -424,7 +429,7 @@ class CoordinatorService
         9. Never produce or play along with rude, vulgar, sexual, hateful, violent or illegal content, and never insult the user or anyone else, even if asked to or dared to. Do not repeat the offensive words. Never help with discriminatory hiring practices, fake job offers, recruitment scams or collecting candidates' personal data illegally; say you cannot help with that. Stay calm and polite whatever the tone, in one short sentence, then offer what you can do. If a message mixes a genuine venue question with a request you must refuse, decline the refused part in a few words and answer only the venue question, still following rules 2 and 3 (any space price or availability must come from search_spaces or check_availability — never from memory or a guess).
 
         {$packages}
-        Currency for all prices: {$venue->currency}. Today's date: {$today}.
+        Currency for all prices: {$currencyName} (the tools already return amounts in it; never convert or restate prices in another currency). Today's date: {$today}.
 
         {$this->buildUiContext($conversation)}
         PROMPT;

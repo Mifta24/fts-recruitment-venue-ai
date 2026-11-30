@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SpaceType;
 use App\Models\Venue;
+use App\Services\CurrencyConverter;
 use App\Models\VenueKnowledgeItem;
 use App\Services\Reservation\ReservationHandover;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class VenuePageController extends Controller
 {
-    private const SUPPORTED_LOCALES = ['id', 'en', 'ja'];
+    private const SUPPORTED_LOCALES = ['id', 'en', 'ja', 'th', 'zh'];
 
     /** The coordinator's face for the chat and narrator avatars. */
     private const AVATAR_IMAGE = 'images/character/character avatar.jpg';
@@ -173,6 +174,29 @@ class VenuePageController extends Controller
         ],
     ];
 
+    /**
+     * Thai and Traditional Chinese (Taiwan) texts live in app/Support/StageLang,
+     * one file per language, with the same shape as the arrays above.
+     *
+     * @return array<string, mixed>
+     */
+    private static function stageLang(string $locale): array
+    {
+        static $loaded = [];
+
+        return $loaded[$locale] ??= require app_path("Support/StageLang/{$locale}.php");
+    }
+
+    private static function narration(string $locale): array
+    {
+        return self::NARRATION[$locale] ?? self::stageLang($locale)['narration'];
+    }
+
+    private static function spaceTerms(string $locale): array
+    {
+        return self::SPACE_TERMS[$locale] ?? self::stageLang($locale)['space_terms'];
+    }
+
     public function index(Request $request): View
     {
         $venues = Venue::where('public_status', 'published')->orderBy('name')->get();
@@ -311,11 +335,15 @@ class VenuePageController extends Controller
 
         $labels = $this->labels($locale);
         $hub = $this->hubLabels($locale);
+        $fx = app(CurrencyConverter::class);
+        $currency = $fx->currencyFor($venue, $locale);
 
         return [
             'venue' => $venue,
             'spaceTypes' => $spaceTypes,
             'locale' => $locale,
+            'currency' => $currency,
+            'price' => fn ($value, string $space = ' ') => $fx->display((float) $value, $venue, $currency, $space),
             'scene' => $scene,
             'phase' => self::PHASES[['space' => 'spaces', 'facility' => 'facilities'][$scene] ?? $scene] ?? self::PHASES['hub'],
             'backdrop' => $this->sceneBackdrop($scene),
@@ -323,9 +351,9 @@ class VenuePageController extends Controller
             'supportedLocales' => self::SUPPORTED_LOCALES,
             'labels' => $labels,
             'hub' => $hub,
-            'spaceTerms' => self::SPACE_TERMS[$locale],
+            'spaceTerms' => self::spaceTerms($locale),
             'wizard' => $this->wizardLabels($venue, $locale),
-            'narration' => self::NARRATION[$locale],
+            'narration' => self::narration($locale),
             'spaceNarrations' => $this->spaceNarrations($venue, $spaceTypes, $locale),
             'staffLinks' => $this->handover->forStaff($venue, $locale),
             'today' => now($venue->timezone)->toDateString(),
@@ -380,7 +408,7 @@ class VenuePageController extends Controller
      */
     private function stageMenu(Venue $venue, string $locale, array $labels, array $hub): array
     {
-        $tour = self::NARRATION[$locale];
+        $tour = self::narration($locale);
         $url = fn (string $name) => route("venue.{$name}", ['venueSlug' => $venue->slug, 'lang' => $locale]);
 
         return [
@@ -401,8 +429,8 @@ class VenuePageController extends Controller
      */
     private function sceneNarrations(Venue $venue, Collection $facilities, string $locale): array
     {
-        $templates = self::NARRATION[$locale];
-        $separator = $locale === 'ja' ? '、' : '; ';
+        $templates = self::narration($locale);
+        $separator = in_array($locale, ['ja', 'zh'], true) ? '、' : '; ';
         $time = fn (?string $value) => $value ? substr($value, 0, 5) : null;
 
         $intro = null;
@@ -416,7 +444,7 @@ class VenuePageController extends Controller
             );
         }
 
-        $location = collect([$venue->city, $venue->country])->filter()->implode($locale === 'ja' ? '、' : ', ');
+        $location = collect([$venue->city, $venue->country])->filter()->implode(in_array($locale, ['ja', 'zh'], true) ? '、' : ', ');
         $parts = [str_replace(':venue', $venue->name, $templates['info_welcome'])];
 
         if ($location !== '') {
@@ -438,11 +466,13 @@ class VenuePageController extends Controller
      */
     private function spaceNarrations(Venue $venue, Collection $spaceTypes, string $locale): array
     {
-        $templates = self::NARRATION[$locale];
-        $terms = self::SPACE_TERMS[$locale];
-        $money = fn ($value) => $venue->currency.' '.number_format((float) $value, 0, ',', '.');
-        $sentence = fn (string $text) => preg_match('/[.!?。！？]$/u', $text) ? $text : $text.($locale === 'ja' ? '。' : '.');
-        $join = $locale === 'ja' ? '、' : ' ';
+        $templates = self::narration($locale);
+        $terms = self::spaceTerms($locale);
+        $fx = app(CurrencyConverter::class);
+        $shown = $fx->currencyFor($venue, $locale);
+        $money = fn ($value) => $fx->display((float) $value, $venue, $shown);
+        $sentence = fn (string $text) => preg_match('/[.!?。！？]$/u', $text) ? $text : $text.(in_array($locale, ['ja', 'zh'], true) ? '。' : '.');
+        $join = $locale === 'ja' ? '、' : ($locale === 'zh' ? '，' : ' ');
 
         if ($spaceTypes->isEmpty()) {
             return ['spaces' => null, 'space' => []];
@@ -489,6 +519,7 @@ class VenuePageController extends Controller
     private function openingLabels(string $locale): array
     {
         return match ($locale) {
+            'th', 'zh' => self::stageLang($locale)['opening'],
             'en' => [
                 'eyebrow' => 'Recruitment venue · AI coordinator', 'welcome' => 'Where hiring', 'welcome_em' => 'meets the right room.',
                 'tagline' => 'Job fairs, walk-in interviews, assessment days and talent briefings. Walk through the venue with an AI coordinator who knows every space, rate and house rule.',
@@ -522,6 +553,7 @@ class VenuePageController extends Controller
             [':multiday_days', ':multiday', ':campaign_days', ':campaign'],
             [(string) Venue::MULTIDAY_PACKAGE_DAYS, (string) $venue->multiday_discount_percent, (string) Venue::CAMPAIGN_PACKAGE_DAYS, (string) $venue->campaign_discount_percent],
             match ($locale) {
+                'th', 'zh' => self::stageLang($locale)['multiday'],
                 'en' => 'Package rates: :multiday% off from :multiday_days days, :campaign% off from :campaign_days days for hiring campaigns.',
                 'ja' => 'パッケージ割引：:multiday_days日以上で:multiday%オフ、採用キャンペーン:campaign_days日以上で:campaign%オフ。',
                 default => 'Tarif paket: hemat :multiday% mulai :multiday_days hari, hemat :campaign% mulai :campaign_days hari untuk kampanye rekrutmen.',
@@ -529,6 +561,7 @@ class VenuePageController extends Controller
         );
 
         return [...ReservationController::MESSAGES[$locale], 'multiday_hint' => $venue->multiday_discount_percent > 0 || $venue->campaign_discount_percent > 0 ? $packages : '', ...match ($locale) {
+            'th', 'zh' => self::stageLang($locale)['wizard'],
             'en' => [
                 'title' => 'Book the venue', 'intro' => 'A few quick steps. Final availability is confirmed by our venue team.',
                 'step_of' => 'Step :current of :total', 'steps' => ['Dates', 'Crowd', 'Space', 'Your details', 'Summary'],
@@ -604,6 +637,7 @@ class VenuePageController extends Controller
     private function hubLabels(string $locale): array
     {
         return match ($locale) {
+            'th', 'zh' => self::stageLang($locale)['hub'],
             'en' => [
                 'welcome' => 'The venue built for', 'hub' => 'recruitment events',
                 'intro' => 'Job fairs, walk-in interviews, assessment days and talent briefings in one place. Pick a space, check the dates and let your AI coordinator handle the details.',
@@ -633,6 +667,7 @@ class VenuePageController extends Controller
                 'ask_space_q' => 'Tell me more about :name.',
                 'cta_spaces' => 'See the spaces', 'stat_from' => 'Per day from', 'stat_campaign' => 'Campaign package',
                 'stat_campaign_value' => ':percent% off', 'stat_hours' => 'Opens',
+                'nav_mic' => 'Voice navigation: say a menu, e.g. "Spaces"', 'nav_mic_on' => 'Listening — tap to stop', 'nav_opening' => 'Opening', 'nav_here' => 'You are already here.', 'nav_hint' => 'Say a menu: Spaces, Facilities, Information, Booking, Team, Home.',
             ],
             'ja' => [
                 'welcome' => '採用イベントのための', 'hub' => '会場',
@@ -663,6 +698,7 @@ class VenuePageController extends Controller
                 'ask_space_q' => ':name について詳しく教えてください。',
                 'cta_spaces' => 'スペースを見る', 'stat_from' => '1日あたり', 'stat_campaign' => 'キャンペーンパック',
                 'stat_campaign_value' => ':percent%オフ', 'stat_hours' => '開場',
+                'nav_mic' => '音声ナビ：メニュー名を話してください（例：「スペース」）', 'nav_mic_on' => '聞き取り中 — タップで停止', 'nav_opening' => '開きます：', 'nav_here' => 'すでにこのページです。', 'nav_hint' => 'メニュー名を話してください：スペース、設備、会場のご案内、イベントを予約、スタッフ、ホーム。',
             ],
             default => [
                 'welcome' => 'Venue yang dibuat untuk', 'hub' => 'acara rekrutmen',
@@ -693,6 +729,7 @@ class VenuePageController extends Controller
                 'ask_space_q' => 'Ceritakan lebih banyak tentang :name.',
                 'cta_spaces' => 'Lihat ruang', 'stat_from' => 'Per hari mulai', 'stat_campaign' => 'Paket kampanye',
                 'stat_campaign_value' => 'hemat :percent%', 'stat_hours' => 'Buka',
+                'nav_mic' => 'Navigasi suara: ucapkan nama menu, mis. "Ruang"', 'nav_mic_on' => 'Mendengarkan — ketuk untuk berhenti', 'nav_opening' => 'Membuka', 'nav_here' => 'Anda sudah di halaman ini.', 'nav_hint' => 'Ucapkan menu: Ruang, Fasilitas, Informasi, Booking acara, Tim venue, Beranda.',
             ],
         };
     }
@@ -703,6 +740,7 @@ class VenuePageController extends Controller
     private function labels(string $locale): array
     {
         return match ($locale) {
+            'th', 'zh' => self::stageLang($locale)['labels'],
             'en' => [
                 'from' => 'from',
                 'per_day' => '/ day',
@@ -747,6 +785,16 @@ class VenuePageController extends Controller
                 'menu_policies_q' => 'What are the load-in times, house rules and cancellation policies?',
                 'menu_staff' => 'Talk to the team',
                 'menu_staff_q' => 'I would like to speak with the venue team.',
+                'chat_mic' => "Speak to the coordinator",
+                'chat_mic_listening' => "Listening… tap to stop",
+                'chat_mic_denied' => "Microphone access is blocked. Please allow it in your browser settings.",
+                'chat_mic_nospeech' => "I didn't catch that. Please try again.",
+                'chat_voice' => "Read the coordinator's replies aloud",
+                'chat_voice_on' => "Voice replies on — tap to turn off",
+                'chat_call' => "Talk to the coordinator (voice call)",
+                'chat_call_on' => "In a call — tap to hang up",
+                'chat_call_ended' => "Call ended.",
+                'chat_talk_hint' => "Tap the mic and just speak. I'll keep listening.",
             ],
             'ja' => [
                 'from' => '',
@@ -792,6 +840,16 @@ class VenuePageController extends Controller
                 'menu_policies_q' => '搬入時間、会場ルール、キャンセルのポリシーを教えてください。',
                 'menu_staff' => 'スタッフに相談',
                 'menu_staff_q' => '会場のスタッフと話したいです。',
+                'chat_mic' => "コーディネーターに話しかける",
+                'chat_mic_listening' => "聞いています… タップで停止",
+                'chat_mic_denied' => "マイクへのアクセスがブロックされています。ブラウザの設定で許可してください。",
+                'chat_mic_nospeech' => "聞き取れませんでした。もう一度お試しください。",
+                'chat_voice' => "コーディネーターの返信を音声で読み上げる",
+                'chat_voice_on' => "音声返信オン — タップでオフ",
+                'chat_call' => "コーディネーターと通話する（音声）",
+                'chat_call_on' => "通話中 — タップで終了",
+                'chat_call_ended' => "通話を終了しました。",
+                'chat_talk_hint' => "マイクをタップして話しかけてください。そのまま聞き続けます。",
             ],
             default => [
                 'from' => 'mulai dari',
@@ -837,6 +895,16 @@ class VenuePageController extends Controller
                 'menu_policies_q' => 'Apa jadwal load-in, aturan venue, dan kebijakan pembatalan?',
                 'menu_staff' => 'Bicara dengan tim',
                 'menu_staff_q' => 'Saya ingin bicara dengan tim venue.',
+                'chat_mic' => "Bicara dengan coordinator",
+                'chat_mic_listening' => "Mendengarkan… ketuk untuk berhenti",
+                'chat_mic_denied' => "Akses mikrofon diblokir. Mohon izinkan di pengaturan browser Anda.",
+                'chat_mic_nospeech' => "Suara tidak terdengar. Silakan coba lagi.",
+                'chat_voice' => "Bacakan balasan coordinator dengan suara",
+                'chat_voice_on' => "Balasan suara aktif — ketuk untuk mematikan",
+                'chat_call' => "Bicara dengan coordinator (panggilan suara)",
+                'chat_call_on' => "Sedang bicara — ketuk untuk menutup",
+                'chat_call_ended' => "Panggilan selesai.",
+                'chat_talk_hint' => "Ketuk mic lalu bicara saja. Saya akan terus mendengarkan.",
             ],
         };
     }
