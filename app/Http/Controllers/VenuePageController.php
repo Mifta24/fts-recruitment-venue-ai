@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\SpaceType;
 use App\Models\Venue;
-use App\Services\CurrencyConverter;
 use App\Models\VenueKnowledgeItem;
+use App\Services\CurrencyConverter;
 use App\Services\Reservation\ReservationHandover;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -785,15 +785,15 @@ class VenuePageController extends Controller
                 'menu_policies_q' => 'What are the load-in times, house rules and cancellation policies?',
                 'menu_staff' => 'Talk to the team',
                 'menu_staff_q' => 'I would like to speak with the venue team.',
-                'chat_mic' => "Speak to the coordinator",
-                'chat_mic_listening' => "Listening… tap to stop",
-                'chat_mic_denied' => "Microphone access is blocked. Please allow it in your browser settings.",
+                'chat_mic' => 'Speak to the coordinator',
+                'chat_mic_listening' => 'Listening… tap to stop',
+                'chat_mic_denied' => 'Microphone access is blocked. Please allow it in your browser settings.',
                 'chat_mic_nospeech' => "I didn't catch that. Please try again.",
                 'chat_voice' => "Read the coordinator's replies aloud",
-                'chat_voice_on' => "Voice replies on — tap to turn off",
-                'chat_call' => "Talk to the coordinator (voice call)",
-                'chat_call_on' => "In a call — tap to hang up",
-                'chat_call_ended' => "Call ended.",
+                'chat_voice_on' => 'Voice replies on — tap to turn off',
+                'chat_call' => 'Talk to the coordinator (voice call)',
+                'chat_call_on' => 'In a call — tap to hang up',
+                'chat_call_ended' => 'Call ended.',
                 'chat_talk_hint' => "Tap the mic and just speak. I'll keep listening.",
             ],
             'ja' => [
@@ -840,16 +840,16 @@ class VenuePageController extends Controller
                 'menu_policies_q' => '搬入時間、会場ルール、キャンセルのポリシーを教えてください。',
                 'menu_staff' => 'スタッフに相談',
                 'menu_staff_q' => '会場のスタッフと話したいです。',
-                'chat_mic' => "コーディネーターに話しかける",
-                'chat_mic_listening' => "聞いています… タップで停止",
-                'chat_mic_denied' => "マイクへのアクセスがブロックされています。ブラウザの設定で許可してください。",
-                'chat_mic_nospeech' => "聞き取れませんでした。もう一度お試しください。",
-                'chat_voice' => "コーディネーターの返信を音声で読み上げる",
-                'chat_voice_on' => "音声返信オン — タップでオフ",
-                'chat_call' => "コーディネーターと通話する（音声）",
-                'chat_call_on' => "通話中 — タップで終了",
-                'chat_call_ended' => "通話を終了しました。",
-                'chat_talk_hint' => "マイクをタップして話しかけてください。そのまま聞き続けます。",
+                'chat_mic' => 'コーディネーターに話しかける',
+                'chat_mic_listening' => '聞いています… タップで停止',
+                'chat_mic_denied' => 'マイクへのアクセスがブロックされています。ブラウザの設定で許可してください。',
+                'chat_mic_nospeech' => '聞き取れませんでした。もう一度お試しください。',
+                'chat_voice' => 'コーディネーターの返信を音声で読み上げる',
+                'chat_voice_on' => '音声返信オン — タップでオフ',
+                'chat_call' => 'コーディネーターと通話する（音声）',
+                'chat_call_on' => '通話中 — タップで終了',
+                'chat_call_ended' => '通話を終了しました。',
+                'chat_talk_hint' => 'マイクをタップして話しかけてください。そのまま聞き続けます。',
             ],
             default => [
                 'from' => 'mulai dari',
@@ -895,16 +895,16 @@ class VenuePageController extends Controller
                 'menu_policies_q' => 'Apa jadwal load-in, aturan venue, dan kebijakan pembatalan?',
                 'menu_staff' => 'Bicara dengan tim',
                 'menu_staff_q' => 'Saya ingin bicara dengan tim venue.',
-                'chat_mic' => "Bicara dengan coordinator",
-                'chat_mic_listening' => "Mendengarkan… ketuk untuk berhenti",
-                'chat_mic_denied' => "Akses mikrofon diblokir. Mohon izinkan di pengaturan browser Anda.",
-                'chat_mic_nospeech' => "Suara tidak terdengar. Silakan coba lagi.",
-                'chat_voice' => "Bacakan balasan coordinator dengan suara",
-                'chat_voice_on' => "Balasan suara aktif — ketuk untuk mematikan",
-                'chat_call' => "Bicara dengan coordinator (panggilan suara)",
-                'chat_call_on' => "Sedang bicara — ketuk untuk menutup",
-                'chat_call_ended' => "Panggilan selesai.",
-                'chat_talk_hint' => "Ketuk mic lalu bicara saja. Saya akan terus mendengarkan.",
+                'chat_mic' => 'Bicara dengan coordinator',
+                'chat_mic_listening' => 'Mendengarkan… ketuk untuk berhenti',
+                'chat_mic_denied' => 'Akses mikrofon diblokir. Mohon izinkan di pengaturan browser Anda.',
+                'chat_mic_nospeech' => 'Suara tidak terdengar. Silakan coba lagi.',
+                'chat_voice' => 'Bacakan balasan coordinator dengan suara',
+                'chat_voice_on' => 'Balasan suara aktif — ketuk untuk mematikan',
+                'chat_call' => 'Bicara dengan coordinator (panggilan suara)',
+                'chat_call_on' => 'Sedang bicara — ketuk untuk menutup',
+                'chat_call_ended' => 'Panggilan selesai.',
+                'chat_talk_hint' => 'Ketuk mic lalu bicara saja. Saya akan terus mendengarkan.',
             ],
         };
     }

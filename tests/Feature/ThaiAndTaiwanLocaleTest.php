@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\VenuePageController;
 use App\Models\Booking;
 use App\Models\SpaceInventory;
 use App\Models\Venue;
@@ -65,7 +66,7 @@ class ThaiAndTaiwanLocaleTest extends TestCase
 
     public function test_thai_and_chinese_stage_copy_has_the_same_keys_as_english(): void
     {
-        $controller = new \ReflectionClass(\App\Http\Controllers\VenuePageController::class);
+        $controller = new \ReflectionClass(VenuePageController::class);
         $instance = $controller->newInstanceWithoutConstructor();
         $flat = function (array $data, string $prefix = '') use (&$flat): array {
             $keys = [];
@@ -113,7 +114,7 @@ class ThaiAndTaiwanLocaleTest extends TestCase
 
         foreach (['en' => ['10', '20'], 'th' => ['10', '20'], 'zh' => ['10', '20']] as $locale => $percents) {
             $hint = $this->get("/demo/reservation?lang={$locale}")->assertOk()->getContent();
-            $this->assertStringContainsString(' '.\App\Models\Venue::MULTIDAY_PACKAGE_DAYS.' ', html_entity_decode($hint));
+            $this->assertStringContainsString(' '.Venue::MULTIDAY_PACKAGE_DAYS.' ', html_entity_decode($hint));
             foreach ($percents as $percent) {
                 $this->assertStringContainsString($percent.'%', $hint);
             }

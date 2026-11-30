@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Booking;
+use App\Services\CurrencyConverter;
 
 /**
  * The few lines every guest email repeats about the booking, in the organiser's language.
@@ -27,7 +28,7 @@ class GuestBookingSummary
         $dateFormat = in_array($locale, ['ja', 'zh'], true) ? 'Y年n月j日' : 'j F Y';
         $carbonLocale = $locale === 'zh' ? 'zh_TW' : $locale;
         $format = fn ($date) => $date->locale($carbonLocale)->translatedFormat($dateFormat);
-        $money = fn ($value) => app(\App\Services\CurrencyConverter::class)->format((float) $value, $booking->billedCurrency());
+        $money = fn ($value) => app(CurrencyConverter::class)->format((float) $value, $booking->billedCurrency());
 
         return [
             "{$labels[0]}: {$booking->reference}",
