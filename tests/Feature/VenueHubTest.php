@@ -488,6 +488,7 @@ class VenueHubTest extends TestCase
         $this->get('/demo')
             ->assertOk()
             ->assertSee('photo-1618758993113-2447833402d6', false)
+            ->assertSee('character standing.webp?v=', false)
             ->assertSee('class="stage-character" data-pose="standing"', false);
         $this->get('/demo/spaces')
             ->assertOk()
